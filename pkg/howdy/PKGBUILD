@@ -1,0 +1,42 @@
+# Local package for Howdy 3.x, pinned to an upstream release.
+# Based on the AUR howdy-git PKGBUILD, adjusted for the upstream layout change
+# (meson.build moved from the repo root to howdy/ in Nov 2026). The howdy-gtk
+# GUI and the polkit workaround are left out: this setup only uses sudo.
+
+pkgname=howdy
+pkgver=3.0.2
+pkgrel=1
+pkgdesc="Windows Hello style facial authentication for Linux"
+arch=('x86_64')
+url="https://github.com/boltgolt/howdy"
+license=('MIT')
+makedepends=('meson' 'ninja' 'cmake')
+depends=('libinih' 'libevdev' 'pam' 'python' 'python-dlib' 'python-opencv' 'python-numpy')
+provides=('howdy')
+conflicts=('howdy' 'howdy-git')
+backup=('etc/howdy/config.ini')
+source=(
+	"$pkgname-$pkgver.tar.gz::https://github.com/boltgolt/howdy/archive/refs/tags/v$pkgver.tar.gz"
+	"https://github.com/davisking/dlib-models/raw/master/dlib_face_recognition_resnet_model_v1.dat.bz2"
+	"https://github.com/davisking/dlib-models/raw/master/mmod_human_face_detector.dat.bz2"
+	"https://github.com/davisking/dlib-models/raw/master/shape_predictor_5_face_landmarks.dat.bz2"
+)
+sha256sums=('7b52ec48acfe5bb610a2845f4d08eeb3724238e59f25bbd5cceab4d5d0ef8d05'
+            'abb1f61041e434465855ce81c2bd546e830d28bcbed8d27ffbe5bb408b11553a'
+            'db9e9e40f092c118d5eb3e643935b216838170793559515541c56a2b50d9fc84'
+            '6e787bbebf5c9efdb793f6cd1f023230c4413306605f24f299f12869f95aa472')
+
+build() {
+	# install_config=false: meson skips the config if /etc/howdy/config.ini
+	# exists on the build host, so install it ourselves in package().
+	arch-meson "$pkgname-$pkgver/howdy" build -Dinstall_config=false
+	meson compile -C build
+}
+
+package() {
+	meson install -C build --destdir "$pkgdir"
+	install -Dm644 "$pkgname-$pkgver/howdy/src/config.ini" "$pkgdir/etc/howdy/config.ini"
+	install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+	install -Dm644 -t "$pkgdir/usr/share/dlib-data" "$srcdir"/*.dat
+	install -dm755 "$pkgdir/etc/howdy/models"
+}
